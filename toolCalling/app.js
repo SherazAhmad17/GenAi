@@ -1,0 +1,75 @@
+import Groq from "groq-sdk";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const groq = new Groq({
+  apiKey: process.env.GROQ_API_KEY,
+});
+
+async function main() {
+  const res = await groq.chat.completions.create({
+    model: "llama-3.1-8b-instant",
+
+    temperature: 0,
+
+    messages: [
+      {
+        role: "system",
+        content: `You are a smart personal assistant who answers the asked questions.
+        You have access to following tools:
+        1. webSearch({query}: {query: string}) //Search the latest information and realtime data on the internet.`,
+      },
+      {
+        role: "user",
+        content: "when was iphone 16 launched?", //what is the current weather in gilgit?
+      },
+    ],
+    tools: [
+      {
+        type: "function",
+        function: {
+          name: "webSearch",
+          description:
+            "'Search the latest information and realtime data on the internet.",
+          parameters: {
+            type: "object",
+            properties: {
+              query: {
+                type: "string",
+                description: "The search query to look up on the web.",
+              },
+            },
+            required: ["query"],
+          },
+        },
+      },
+    ],
+    tool_choice: "auto",
+  });
+  // console.log(res.choices[0].message.tool_calls);
+  // console.log(res.choices[0].message);
+  // console.log(JSON.stringify(res.choices[0].message, null, 2));
+  const toolCaling = res.choices[0].message.tool_calls;
+
+  if (!toolCaling) {
+    return console.log(res.choices[0].message.content);
+  }
+
+  for (const tool of toolCaling) {
+    // console.log("tools", tool);
+    const toolName = tool.function.name;
+    const toolArgs = tool.function.arguments;
+
+    if (toolName === "webSearch") {
+      const result = await webSearch(JSON.parse(toolArgs));
+      console.log("result", result);
+    }
+  }
+}
+main();
+
+async function webSearch({ query }) {
+  console.log("serching the web......");
+  return "iphone 16 is launched in 27 december 2025";
+}
