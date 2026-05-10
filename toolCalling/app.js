@@ -1,7 +1,10 @@
 import Groq from "groq-sdk";
 import dotenv from "dotenv";
+import { tavily } from "@tavily/core";
 
 dotenv.config();
+
+const tvly = tavily({ apiKey: process.env.TAVILY_SECRET });
 
 const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY,
@@ -71,5 +74,6 @@ main();
 
 async function webSearch({ query }) {
   console.log("serching the web......");
-  return "iphone 16 is launched in 27 december 2025";
+  const response = await tvly.search(query);
+  return response;
 }
