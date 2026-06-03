@@ -11,12 +11,8 @@ const groq = new Groq({
 });
 
 async function main() {
-  const res = await groq.chat.completions.create({
-    model: "llama-3.1-8b-instant",
 
-    temperature: 0,
-
-    messages: [
+  const messages = [
       {
         role: "system",
         content: `You are a smart personal assistant who answers the asked questions.
@@ -27,14 +23,21 @@ async function main() {
         role: "user",
         content: "when was iphone 16 launched?", //what is the current weather in gilgit?
       },
-    ],
+    ]
+
+  const res = await groq.chat.completions.create({
+    model: "llama-3.3-70b-versatile",
+
+    temperature: 0,
+
+    messages: messages,
     tools: [
       {
         type: "function",
         function: {
           name: "webSearch",
           description:
-            "'Search the latest information and realtime data on the internet.",
+            "Search the latest information and realtime data on the internet.",
           parameters: {
             type: "object",
             properties: {
@@ -50,9 +53,14 @@ async function main() {
     ],
     tool_choice: "auto",
   });
+
+
   // console.log(res.choices[0].message.tool_calls);
   // console.log(res.choices[0].message);
   // console.log(JSON.stringify(res.choices[0].message, null, 2));
+
+  messages.push(res.choices[0].message);
+
   const toolCaling = res.choices[0].message.tool_calls;
 
   if (!toolCaling) {
@@ -67,13 +75,57 @@ async function main() {
     if (toolName === "webSearch") {
       const result = await webSearch(JSON.parse(toolArgs));
       console.log("result", result);
+
+      messages.push({
+        tool_call_id: tool.id,
+        role: "tool",
+        name: toolName,
+        content: result,
+      })
     }
   }
+
+    const res2 = await groq.chat.completions.create({
+    model: "llama-3.3-70b-versatile",
+
+    temperature: 0,
+
+    messages: messages,
+    tools: [
+      {
+        type: "function",
+        function: {
+          name: "webSearch",
+          description:
+            "Search the latest information and realtime data on the internet.",
+          parameters: {
+            type: "object",
+            properties: {
+              query: {
+                type: "string",
+                description: "The search query to look up on the web.",
+              },
+            },
+            required: ["query"],
+          },
+        },
+      },
+    ],
+    tool_choice: "none",
+  });
+  console.log(JSON.stringify(res2.choices[0].message, null,2),"this is res 2")
 }
 main();
 
 async function webSearch({ query }) {
   console.log("serching the web......");
   const response = await tvly.search(query);
-  return response;
+
+  console.log(response, "this is response from web serach")
+
+  const finalResult = response.results
+    .map((result) => result.content)
+    .join("\n\n");
+
+  return finalResult;
 }
